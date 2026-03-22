@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Guess The Number 🎯</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+
+<h1>Guess The Number</h1>
+
+<p id="money">Money: $0</p>
+
+<p id="wins">Wins: 0</p>
+<p id="best">Best (Easy): -</p>
+
+<p id="message">Guess a number between 1 and 50</p>
+
+
+<select id="difficulty">
+  <option>Easy</option>
+  <option>Medium</option>
+  <option>Hard</option>
+  <option>Impossible</option>
+</select>
+
+<br><br>
+
+<input type="number" id="guessInput">
+
+<div id="shop">
+<h3>Shop</h3>
+<button id="reviveButton">Revive (50 coins)</button>
+<button id="hintButton">Hint (100 coins)</button>
+<button id="skipButton">Skip (200 coins)</button>
+</div>
+
+<br><br>
+
+<button onclick="openAchievements()">Achievements</button>
+
+<button id="guessButton">Guess</button>
+
+<button id="resetButton">Play Again</button>
+
+<button id="resetMoney">Reset Progress</button>
+
+<script>
+
+let message = document.getElementById("message");
+let guessInput = document.getElementById("guessInput");
+let guessButton = document.getElementById("guessButton");
+let resetButton = document.getElementById("resetButton");
+let difficulty = document.getElementById("difficulty");
+let moneyText = document.getElementById("money");
+
+let secretNumber = Math.floor(Math.random() * 50) + 1;
+let attempts = 0;
+let maxAttempts = 5;
+let money = Number(localStorage.getItem("money")) || 0;
+let wins = Number(localStorage.getItem("wins")) || 0;
+
+let usedHint = false;
+
+let hintButton = document.getElementById("hintButton");
+
+// best scores stored as object
+let bestScores = JSON.parse(localStorage.getItem("bestScores")) || {
+    Easy: null,
+    Medium: null,
+    Hard: null,
+    Impossible: null
+};
+
+let achievements = JSON.parse(localStorage.getItem("achievements")) || {
+    firstWin: false,
+    tenWins: false,
+    rich: false,
+    noHintWin: false,
+    impossibleWin: false
+};
+
+function checkAchievements(noHintUsed) {
+    if (wins >= 1) achievements.firstWin = true;
+    if (wins >= 10) achievements.tenWins = true;
+    if (money >= 1000) achievements.rich = true;
+    if (difficulty.value === "Impossible") achievements.impossibleWin = true;
+    if (noHintUsed) achievements.noHintWin = true;
+
+    localStorage.setItem("achievements", JSON.stringify(achievements));
+}
+
+function openAchievements() {
+    let text = "Achievements:\n\n";
+    text += achievements.firstWin ? "✅ First Win\n" : "❌ First Win\n";
+    text += achievements.tenWins ? "✅ 10 Wins\n" : "❌ 10 Wins\n";
+    text += achievements.rich ? "✅ 1000 Coins\n" : "❌ 1000 Coins\n";
+    text += achievements.noHintWin ? "✅ Win Without Hint\n" : "❌ Win Without Hint\n";
+    text += achievements.impossibleWin ? "✅ Beat Impossible\n" : "❌ Beat Impossible\n";
+
+    alert(text);
+}
+
+let lastDaily = localStorage.getItem("lastDaily");
+let today = new Date().toDateString();
+
+if(lastDaily !== today){
+    money += 50;
+    localStorage.setItem("lastDaily", today);
+    alert("Daily bonus: +50 coins!");
+}
+
+let reviveButton = document.getElementById("reviveButton");
+reviveButton.onclick = function() {
+    if(money >= 50 && attempts >= maxAttempts) {
+        money -= 50;
+        maxAttempts += 1;
+        moneyText.textContent = "Money: $" + money;
+        message.className = "message-default";
+        message.textContent = "You revived! Keep guessing...";
+    } else {
+        alert("Not enough coins or you still have guesses!");
+    }
+};
+
+message.className = "message-default"; // ensures color is blue initially
+
+
+function updateMoneyAnimated(amount) {
+    let start = money;
+    let end = money + amount;
+    let step = Math.ceil((end - start) / 20);
+
+    let interval = setInterval(() => {
+        start += step;
+        if (start >= end) {
+            start = end;
+            clearInterval(interval);
+        }
+        moneyText.textContent = "Money: $" + start;
+    }, 20);
+
+    // bounce effect
+    moneyText.style.transform = "scale(1.3)";
+    setTimeout(() => {
+        moneyText.style.transform = "scale(1)";
+    }, 150);
+
+    document.getElementById("coinSound").play();
+}
+document.getElementById("wins").textContent = "Wins: " + wins;
+
+updateBestDisplay();
+
+guessButton.onclick = function() {
+    let guess = Number(guessInput.value);
+    attempts++;
+
+  
+    if (attempts >= maxAttempts && guess !== secretNumber) {
+    message.className = "message-lose";
+    message.textContent = "You lost! The number was " + secretNumber;
+    document.getElementById("loseSound").play();
+    return;
+  }
+
+
+    if (guess < secretNumber) {
+        message.className = "message-low";
+        message.textContent = "";
+        setTimeout(() => {
+        message.textContent = "Too low";
+     }, 150);
+    } 
+    else if (guess > secretNumber) {
+        message.className = "message-high";
+        message.textContent = "";
+        setTimeout(() => {
+        message.textContent = "Too high";
+     }, 150);
+    } 
+    else {
+    let baseReward = (maxAttempts - attempts + 1) * 10;
+    if(difficulty.value === "Medium") baseReward *= 2;
+    if(difficulty.value === "Hard") baseReward *= 3;
+    if(difficulty.value === "Impossible") baseReward *= 5;
+
+    let reward = baseReward
+
+    if(money >= 150) {
+    let double = confirm("Double your reward for this win?");
+    if(double) reward *= 2;
+    }
+    updateMoneyAnimated(reward);
+    money += reward;
+    localStorage.setItem("money", money);
+    localStorage.setItem("money", money);
+
+    message.className = "message-win";
+    message.textContent = "🎉 You won in " + attempts + " attempts! +" + reward + "$";
+    document.getElementById("winSound").play();
+
+    checkAchievements(!usedHint);
+    usedHint = false;
+
+    moneyText.textContent = "Money: $" + money;
+
+    // ✅ update wins
+    wins++;
+    localStorage.setItem("wins", wins);
+    document.getElementById("wins").textContent = "Wins: " + wins;
+
+    if (wins % 5 === 0) {
+    updateMoneyAnimated(100);
+    money += 100;
+    localStorage.setItem("money", money);
+    alert("Bonus! +100 coins for 5 wins!");
+    }
+
+    // ✅ FIX: update best score HERE
+    let diff = difficulty.value;
+    if (!bestScores[diff] || attempts < bestScores[diff]) {
+        bestScores[diff] = attempts;
+        localStorage.setItem("bestScores", JSON.stringify(bestScores));
+    }
+
+    updateBestDisplay();
+   }
+
+    guessInput.value = "";
+}
+ 
+difficulty.onchange = function() {
+    let maxNumber = 100;
+
+    if (difficulty.value === "Easy") {
+        maxNumber = 50;
+        maxAttempts = 5;
+    }
+    else if (difficulty.value === "Medium") {
+        maxNumber = 100;
+        maxAttempts = 10;
+    }
+    else if (difficulty.value === "Hard") {
+        maxNumber = 500;
+        maxAttempts = 15;
+    }
+    else if (difficulty.value === "Impossible") {
+        maxNumber = 1000000;
+        maxAttempts = 25;
+    }
+
+    secretNumber = Math.floor(Math.random() * maxNumber) + 1;
+    attempts = 0;
+
+    message.className = "message-default";
+    message.textContent = "Guess a number between 1 and " + maxNumber;
+    guessInput.value = "";
+
+    updateBestDisplay();
+}
+
+resetButton.onclick = function() {
+    difficulty.onchange();
+}
+
+function updateBestDisplay() {
+    let diff = difficulty.value;
+    let best = bestScores[diff];
+    document.getElementById("best").textContent =
+        "Best (" + diff + "): " + (best ? best + " attempts" : "-");
+}
+
+let resetMoneyBtn = document.getElementById("resetMoney");
+
+let confirmReset = false;
+
+resetMoneyBtn.onclick = function() {
+    if (!confirmReset) {
+        resetMoneyBtn.textContent = "Click again to CONFIRM";
+        confirmReset = true;
+
+        setTimeout(() => {
+            confirmReset = false;
+            resetMoneyBtn.textContent = "Reset Progress";
+        }, 3000);
+
+    } else {
+        money = 0;
+        wins = 0;
+        bestScores = {
+            Easy: null,
+            Medium: null,
+            Hard: null,
+            Impossible: null
+        };
+
+        localStorage.clear();
+
+        moneyText.textContent = "Money: $0";
+        document.getElementById("wins").textContent = "Wins: 0";
+        updateBestDisplay();
+
+        resetMoneyBtn.textContent = "Reset Progress";
+        confirmReset = false;
+    }
+};
+
+hintButton.onclick = function() {
+    if(money >= 100) {
+        money -= 100;
+        moneyText.textContent = "Money: $" + money;
+        localStorage.setItem("money", money);
+
+        let range = Math.floor(secretNumber / 10) * 10;
+        let hintText = "";
+
+        if (difficulty.value === "Impossible") {
+            let lower = Math.floor(secretNumber / 1000) * 1000;
+            hintText = "Hint: Number is between " + lower + " and " + (lower + 999);
+        } else {
+            hintText = "Hint: Number is between " + range + " and " + (range + 9);
+        }
+
+        message.className = "message-win";
+        message.textContent = hintText;
+    } else {
+        alert("Not enough coins for a hint!");
+    }
+    usedHint = true;
+};
+
+let skipButton = document.getElementById("skipButton");
+skipButton.onclick = function() {
+    if(money >= 200) {
+        money -= 200;
+        moneyText.textContent = "Money: $" + money;
+        localStorage.setItem("money", money);
+        attempts = maxAttempts - 1; // simulate last attempt
+        guessInput.value = secretNumber; // simulate correct guess
+        guessButton.onclick(); // trigger win
+    } else {
+        alert("Not enough coins to skip!");
+    }
+};
+</script>
+
+<style>
+body {
+    background: #121212;
+    color: white;
+    font-family: Arial;
+    text-align: center;
+}
+
+h1 {
+    font-size: 40px;
+}
+
+p {
+    font-size: 20px;
+}
+
+input, button, select {
+    font-size: 18px;
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+}
+
+button {
+    background: #4CAF50;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #45a049;
+}
+
+#message {
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+/* default */
+.message-default {
+    color: #00bcd4; /* blue */
+}
+
+/* too low */
+.message-low {
+    color: #ff9800; /* orange */
+}
+
+/* too high */
+.message-high {
+    color: #f44336; /* red */
+}
+
+/* win */
+.message-win {
+    color: #4CAF50; /* bright green */
+    font-size: 24px;
+}
+
+/* lose */
+.message-lose {
+    color: #ff5252;
+}
+
+#shop {
+    position: fixed;
+    right: 20px;
+    top: 100px;
+    border: 1px solid #4CAF50;
+    padding: 15px;
+    background: #1e1e1e;
+    border-radius: 10px;
+    width: 180px;
+}
+
+#money {
+    transition: transform 0.2s;
+}
+
+</style>
+<audio id="coinSound" src="https://www.myinstants.com/media/sounds/cash-register.mp3"></audio>
+<audio id="winSound" src="https://www.myinstants.com/media/sounds/tada-fanfare.mp3"></audio>
+<audio id="loseSound" src="https://www.myinstants.com/media/sounds/fail-trombone-01.mp3"></audio>
+</body>
+</html>
